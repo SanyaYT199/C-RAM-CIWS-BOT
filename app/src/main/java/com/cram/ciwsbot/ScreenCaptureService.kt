@@ -18,6 +18,7 @@ import android.hardware.display.VirtualDisplay
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.graphics.PixelFormat
+import android.graphics.Bitmap
 
 class ScreenCaptureService : Service() {
 
@@ -25,6 +26,7 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
+    private val frameProcessor = ScreenFrameProcessor()
     private val channelId = "cram_capture"
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -42,31 +44,19 @@ class ScreenCaptureService : Service() {
                 NotificationManager.IMPORTANCE_LOW
             )
 
-            val manager = getSystemService(
+            getSystemService(
                 NotificationManager::class.java
-            )
-
-            manager.createNotificationChannel(channel)
+            ).createNotificationChannel(channel)
         }
     }
 
     private fun createNotification(): Notification {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, channelId)
-                .setContentTitle("C-RAM CIWS BOT")
-                .setContentText("Screen monitoring active")
-                .setSmallIcon(android.R.drawable.ic_menu_view)
-                .setOngoing(true)
-                .build()
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-                .setContentTitle("C-RAM CIWS BOT")
-                .setContentText("Screen monitoring active")
-                .setSmallIcon(android.R.drawable.ic_menu_view)
-                .setOngoing(true)
-                .build()
-        }
+        return Notification.Builder(this, channelId)
+            .setContentTitle("C-RAM CIWS BOT")
+            .setContentText("Screen monitoring active")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .build()
     }
 
     override fun onStartCommand(
@@ -75,17 +65,11 @@ class ScreenCaptureService : Service() {
         startId: Int
     ): Int {
 
-        val notification = createNotification()
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(
-                1001,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
-        } else {
-            startForeground(1001, notification)
-        }
+        startForeground(
+            1001,
+            createNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        )
 
         val resultCode = intent?.getIntExtra(
             "resultCode",
@@ -137,6 +121,21 @@ class ScreenCaptureService : Service() {
             PixelFormat.RGBA_8888,
             2
         )
+
+        imageReader?.setOnImageAvailableListener({ reader ->
+
+            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+
+            try {
+                val bitmap: Bitmap? = frameProcessor.process(image)
+
+                bitmap?.recycle()
+
+            } finally {
+                image.close()
+            }
+
+        }, null)
 
         mediaProjection?.registerCallback(
             object : Callback() {
