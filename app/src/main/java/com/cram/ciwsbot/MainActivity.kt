@@ -1,25 +1,61 @@
 
 package com.cram.ciwsbot
 
-import android.app.Activity
-import android.os.Bundle
+import android.content.Intent
 import android.graphics.Color
+import android.media.projection.MediaProjectionManager
+import android.os.Bundle
 import android.view.Gravity
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
     private lateinit var root: LinearLayout
     private lateinit var radar: RadarView
     private lateinit var contactsContainer: LinearLayout
     private lateinit var status: TextView
+    private lateinit var projectionManager: MediaProjectionManager
+
+    private val screenCaptureLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+
+            if (result.resultCode == RESULT_OK && result.data != null) {
+
+                val serviceIntent = Intent(
+                    this,
+                    ScreenCaptureService::class.java
+                ).apply {
+                    putExtra("resultCode", result.resultCode)
+                    putExtra("resultData", result.data)
+                }
+
+                startForegroundService(serviceIntent)
+
+                status.text = "SYSTEM STATUS: MONITORING"
+                status.setTextColor(Color.rgb(70, 235, 135))
+
+            } else {
+
+                status.text = "SCREEN CAPTURE: PERMISSION DENIED"
+                status.setTextColor(Color.RED)
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         window.statusBarColor = Color.rgb(5, 12, 9)
         window.navigationBarColor = Color.rgb(5, 12, 9)
+
+        projectionManager = getSystemService(
+            MEDIA_PROJECTION_SERVICE
+        ) as MediaProjectionManager
 
         createInterface()
     }
@@ -55,6 +91,36 @@ class MainActivity : Activity() {
             setPadding(10, 15, 10, 15)
         }
 
+        val startButton = Button(this).apply {
+            text = "START SCREEN MONITORING"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(20, 105, 55))
+
+            setOnClickListener {
+                screenCaptureLauncher.launch(
+                    projectionManager.createScreenCaptureIntent()
+                )
+            }
+        }
+
+        val stopButton = Button(this).apply {
+            text = "STOP MONITORING"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(125, 35, 35))
+
+            setOnClickListener {
+                stopService(
+                    Intent(
+                        this@MainActivity,
+                        ScreenCaptureService::class.java
+                    )
+                )
+
+                status.text = "SYSTEM STATUS: STANDBY"
+                status.setTextColor(Color.rgb(70, 235, 135))
+            }
+        }
+
         radar = RadarView(this)
 
         val radarParams = LinearLayout.LayoutParams(
@@ -86,6 +152,8 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(status)
+        root.addView(startButton)
+        root.addView(stopButton)
         root.addView(radar, radarParams)
         root.addView(contactsTitle)
         root.addView(contactsContainer)
