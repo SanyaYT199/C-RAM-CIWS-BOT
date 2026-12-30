@@ -1,10 +1,11 @@
-
 package com.cram.ciwsbot
 
 import android.content.Intent
 import android.graphics.Color
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -18,7 +19,26 @@ class MainActivity : ComponentActivity() {
     private lateinit var radar: RadarView
     private lateinit var contactsContainer: LinearLayout
     private lateinit var status: TextView
+    private lateinit var statistics: TextView
     private lateinit var projectionManager: MediaProjectionManager
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val updateStatistics = object : Runnable {
+        override fun run() {
+            val state = MonitoringStateHolder.getState()
+
+            status.text = "SYSTEM STATUS: ${state.message}"
+
+            statistics.text = """
+                PROCESSED FRAMES: ${state.framesProcessed}
+                SCREEN: ${state.lastFrameWidth} × ${state.lastFrameHeight}
+                BRIGHTNESS: ${"%.1f".format(state.averageBrightness)}
+            """.trimIndent()
+
+            handler.postDelayed(this, 500)
+        }
+    }
 
     private val screenCaptureLauncher =
         registerForActivityResult(
@@ -37,13 +57,8 @@ class MainActivity : ComponentActivity() {
 
                 startForegroundService(serviceIntent)
 
-                status.text = "SYSTEM STATUS: MONITORING"
-                status.setTextColor(Color.rgb(70, 235, 135))
-
             } else {
-
                 status.text = "SCREEN CAPTURE: PERMISSION DENIED"
-                status.setTextColor(Color.RED)
             }
         }
 
@@ -58,6 +73,17 @@ class MainActivity : ComponentActivity() {
         ) as MediaProjectionManager
 
         createInterface()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.removeCallbacks(updateStatistics)
+        handler.post(updateStatistics)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(updateStatistics)
+        super.onPause()
     }
 
     private fun createInterface() {
@@ -77,7 +103,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val subtitle = TextView(this).apply {
-            text = "AUTOMATIC AIRSPACE MONITORING"
+            text = "AIRSPACE MONITORING SYSTEM"
             textSize = 11f
             setTextColor(Color.rgb(100, 160, 120))
             gravity = Gravity.CENTER
@@ -93,9 +119,6 @@ class MainActivity : ComponentActivity() {
 
         val startButton = Button(this).apply {
             text = "START SCREEN MONITORING"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(20, 105, 55))
-
             setOnClickListener {
                 screenCaptureLauncher.launch(
                     projectionManager.createScreenCaptureIntent()
@@ -105,9 +128,6 @@ class MainActivity : ComponentActivity() {
 
         val stopButton = Button(this).apply {
             text = "STOP MONITORING"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(125, 35, 35))
-
             setOnClickListener {
                 stopService(
                     Intent(
@@ -115,10 +135,16 @@ class MainActivity : ComponentActivity() {
                         ScreenCaptureService::class.java
                     )
                 )
-
-                status.text = "SYSTEM STATUS: STANDBY"
-                status.setTextColor(Color.rgb(70, 235, 135))
+                MonitoringStateHolder.stop()
             }
+        }
+
+        statistics = TextView(this).apply {
+            text = "PROCESSED FRAMES: 0"
+            textSize = 12f
+            setTextColor(Color.rgb(90, 210, 140))
+            gravity = Gravity.CENTER
+            setPadding(5, 12, 5, 12)
         }
 
         radar = RadarView(this)
@@ -140,7 +166,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val empty = TextView(this).apply {
-            text = "NO TARGETS DETECTED"
+            text = "NO CONTACTS"
             textSize = 13f
             setTextColor(Color.rgb(110, 140, 120))
             gravity = Gravity.CENTER
@@ -154,6 +180,7 @@ class MainActivity : ComponentActivity() {
         root.addView(status)
         root.addView(startButton)
         root.addView(stopButton)
+        root.addView(statistics)
         root.addView(radar, radarParams)
         root.addView(contactsTitle)
         root.addView(contactsContainer)
@@ -161,3 +188,4 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
     }
 }
+
