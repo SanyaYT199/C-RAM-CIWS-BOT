@@ -1,3 +1,4 @@
+
 package com.cram.ciwsbot
 
 import android.content.Context
@@ -22,7 +23,10 @@ class RadarView(context: Context) : View(context) {
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sweepPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private var sweepAngle = 0f
 
     var contacts: List<RadarContact> = emptyList()
         set(value) {
@@ -30,7 +34,13 @@ class RadarView(context: Context) : View(context) {
             invalidate()
         }
 
-    var sweepAngle = 0f
+    private val animation = object : Runnable {
+        override fun run() {
+            sweepAngle = (sweepAngle + 2f) % 360f
+            invalidate()
+            postDelayed(this, 30)
+        }
+    }
 
     init {
         backgroundPaint.color = Color.rgb(5, 24, 16)
@@ -39,14 +49,27 @@ class RadarView(context: Context) : View(context) {
         gridPaint.style = Paint.Style.STROKE
         gridPaint.strokeWidth = 1.5f
 
-        sweepPaint.color = Color.argb(90, 50, 255, 130)
+        sweepPaint.color = Color.argb(65, 50, 255, 130)
         sweepPaint.style = Paint.Style.FILL
 
         contactPaint.color = Color.RED
         contactPaint.style = Paint.Style.FILL
 
+        centerPaint.color = Color.rgb(90, 255, 150)
+
         textPaint.color = Color.rgb(90, 210, 140)
         textPaint.textSize = 25f
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        removeCallbacks(animation)
+        post(animation)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(animation)
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -59,12 +82,7 @@ class RadarView(context: Context) : View(context) {
 
         canvas.drawColor(Color.rgb(5, 12, 9))
 
-        canvas.drawCircle(
-            centerX,
-            centerY,
-            radius,
-            backgroundPaint
-        )
+        canvas.drawCircle(centerX, centerY, radius, backgroundPaint)
 
         for (i in 1..4) {
             canvas.drawCircle(
@@ -91,7 +109,7 @@ class RadarView(context: Context) : View(context) {
             gridPaint
         )
 
-        val sweepRect = RectF(
+        val rect = RectF(
             centerX - radius,
             centerY - radius,
             centerX + radius,
@@ -99,7 +117,7 @@ class RadarView(context: Context) : View(context) {
         )
 
         canvas.drawArc(
-            sweepRect,
+            rect,
             sweepAngle,
             35f,
             true,
@@ -110,27 +128,11 @@ class RadarView(context: Context) : View(context) {
             val x = centerX + contact.x * radius
             val y = centerY + contact.y * radius
 
-            canvas.drawCircle(
-                x,
-                y,
-                7f,
-                contactPaint
-            )
-
-            canvas.drawCircle(
-                x,
-                y,
-                13f,
-                gridPaint
-            )
+            canvas.drawCircle(x, y, 7f, contactPaint)
+            canvas.drawCircle(x, y, 13f, gridPaint)
         }
 
-        canvas.drawCircle(
-            centerX,
-            centerY,
-            5f,
-            textPaint
-        )
+        canvas.drawCircle(centerX, centerY, 5f, centerPaint)
 
         canvas.drawText(
             "N",
@@ -141,7 +143,7 @@ class RadarView(context: Context) : View(context) {
     }
 
     fun setSweep(angle: Float) {
-        sweepAngle = angle
+        sweepAngle = angle % 360f
         invalidate()
     }
 }
