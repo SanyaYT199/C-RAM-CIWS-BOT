@@ -1,4 +1,3 @@
-
 package com.cram.ciwsbot
 
 data class MonitoringState(
@@ -7,7 +6,8 @@ data class MonitoringState(
     val lastFrameWidth: Int = 0,
     val lastFrameHeight: Int = 0,
     val averageBrightness: Float = 0f,
-    val message: String = "SYSTEM STANDBY"
+    val message: String = "SYSTEM STANDBY",
+    val motionDetected: Boolean = false
 )
 
 object MonitoringStateHolder {
@@ -15,36 +15,41 @@ object MonitoringStateHolder {
     @Volatile
     private var currentState = MonitoringState()
 
-    fun getState(): MonitoringState {
-        return currentState
-    }
+    @Synchronized
+    fun getState(): MonitoringState = currentState
 
+    @Synchronized
     fun start() {
         currentState = currentState.copy(
             isActive = true,
-            message = "SCREEN MONITORING ACTIVE"
+            message = "MONITORING ACTIVE",
+            motionDetected = false
         )
     }
 
+    @Synchronized
     fun stop() {
         currentState = currentState.copy(
             isActive = false,
-            message = "SYSTEM STANDBY"
+            message = "SYSTEM STANDBY",
+            motionDetected = false
         )
     }
 
+    @Synchronized
     fun updateFrame(result: FrameAnalysisResult) {
-
         currentState = currentState.copy(
             framesProcessed = currentState.framesProcessed + 1,
             lastFrameWidth = result.width,
             lastFrameHeight = result.height,
             averageBrightness = result.averageBrightness,
-            message = if (result.frameValid) {
-                "FRAME ANALYSIS OK"
-            } else {
-                "INVALID FRAME"
+            motionDetected = result.motionDetected,
+            message = when {
+                !result.frameValid -> "FRAME ERROR"
+                result.motionDetected -> "MOTION DETECTED"
+                else -> "SCANNING"
             }
         )
     }
 }
+
