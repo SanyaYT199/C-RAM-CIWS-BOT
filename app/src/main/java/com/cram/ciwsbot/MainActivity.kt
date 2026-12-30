@@ -5,13 +5,15 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
 
     private lateinit var root: LinearLayout
+    private lateinit var radar: RadarView
+    private lateinit var contactsContainer: LinearLayout
+    private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,10 +25,11 @@ class MainActivity : Activity() {
     }
 
     private fun createInterface() {
+
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(20, 30, 20, 20)
+            setPadding(16, 25, 16, 15)
             setBackgroundColor(Color.rgb(5, 12, 9))
         }
 
@@ -44,17 +47,48 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        val status = TextView(this).apply {
+        status = TextView(this).apply {
             text = "SYSTEM STATUS: STANDBY"
-            textSize = 14f
+            textSize = 13f
             setTextColor(Color.rgb(70, 235, 135))
             gravity = Gravity.CENTER
-            setPadding(10, 25, 10, 25)
+            setPadding(10, 15, 10, 15)
         }
+
+        radar = RadarView(this)
+
+        val radarParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            330
+        )
+
+        val contactsTitle = TextView(this).apply {
+            text = "DETECTED CONTACTS"
+            textSize = 17f
+            setTextColor(Color.rgb(70, 235, 135))
+            setPadding(5, 20, 5, 12)
+        }
+
+        contactsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val empty = TextView(this).apply {
+            text = "NO TARGETS DETECTED"
+            textSize = 13f
+            setTextColor(Color.rgb(110, 140, 120))
+            gravity = Gravity.CENTER
+            setPadding(10, 15, 10, 15)
+        }
+
+        contactsContainer.addView(empty)
 
         root.addView(title)
         root.addView(subtitle)
         root.addView(status)
+        root.addView(radar, radarParams)
+        root.addView(contactsTitle)
+        root.addView(contactsContainer)
 
         setContentView(root)
     }
