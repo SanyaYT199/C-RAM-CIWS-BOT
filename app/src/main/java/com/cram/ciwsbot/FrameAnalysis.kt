@@ -1,4 +1,3 @@
-
 package com.cram.ciwsbot
 
 import android.graphics.Bitmap
@@ -10,7 +9,8 @@ data class FrameAnalysisResult(
     val height: Int,
     val averageBrightness: Float,
     val frameValid: Boolean,
-    val motionDetected: Boolean
+    val motionDetected: Boolean,
+    val motionPercent: Int = 0
 )
 
 class FrameAnalysis {
@@ -26,7 +26,7 @@ class FrameAnalysis {
             bitmap.height <= 0
         ) {
             return FrameAnalysisResult(
-                0, 0, 0f, false, false
+                0, 0, 0f, false, false, 0
             )
         }
 
@@ -45,12 +45,11 @@ class FrameAnalysis {
             while (x < bitmap.width) {
                 val pixel = bitmap.getPixel(x, y)
 
-                val red = Color.red(pixel)
-                val green = Color.green(pixel)
-                val blue = Color.blue(pixel)
-
-                val brightness =
-                    (red * 299L + green * 587L + blue * 114L) / 1000L
+                val brightness = (
+                    Color.red(pixel) * 299L +
+                    Color.green(pixel) * 587L +
+                    Color.blue(pixel) * 114L
+                ) / 1000L
 
                 brightnessSum += brightness
                 currentFrame.add(brightness.toInt())
@@ -62,11 +61,12 @@ class FrameAnalysis {
             y += stepY
         }
 
-        val brightness = if (samples > 0) {
-            brightnessSum.toFloat() / samples
-        } else {
-            0f
-        }
+        val averageBrightness =
+            if (samples > 0) {
+                brightnessSum.toFloat() / samples
+            } else {
+                0f
+            }
 
         val oldFrame = previousFrame
 
@@ -82,13 +82,19 @@ class FrameAnalysis {
                 if (abs(currentFrame[i] - oldFrame[i]) >= 25) {
                     changedSamples++
                 }
+
                 comparedSamples++
             }
         }
 
-        val motionDetected =
-            comparedSamples > 0 &&
-            changedSamples >= maxOf(3, comparedSamples / 100)
+        val motionPercent =
+            if (comparedSamples > 0) {
+                changedSamples * 100 / comparedSamples
+            } else {
+                0
+            }
+
+        val motionDetected = motionPercent >= 1
 
         previousFrame = currentFrame.toIntArray()
         previousWidth = bitmap.width
@@ -97,9 +103,10 @@ class FrameAnalysis {
         return FrameAnalysisResult(
             width = bitmap.width,
             height = bitmap.height,
-            averageBrightness = brightness,
+            averageBrightness = averageBrightness,
             frameValid = samples > 0,
-            motionDetected = motionDetected
+            motionDetected = motionDetected,
+            motionPercent = motionPercent
         )
     }
 
