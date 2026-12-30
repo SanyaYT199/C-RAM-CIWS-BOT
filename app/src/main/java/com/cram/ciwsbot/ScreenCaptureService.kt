@@ -19,6 +19,7 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.graphics.PixelFormat
 import android.graphics.Bitmap
+import java.util.concurrent.Executors
 
 class ScreenCaptureService : Service() {
 
@@ -27,6 +28,9 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
 
     private val frameProcessor = ScreenFrameProcessor()
+    private val frameAnalysis = FrameAnalysis()
+    private val analysisExecutor = Executors.newSingleThreadExecutor()
+
     private val channelId = "cram_capture"
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -95,6 +99,7 @@ class ScreenCaptureService : Service() {
             data
         )
 
+        MonitoringStateHolder.start()
         startCapture()
 
         return START_NOT_STICKY
@@ -124,12 +129,22 @@ class ScreenCaptureService : Service() {
 
         imageReader?.setOnImageAvailableListener({ reader ->
 
-            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            val image = reader.acquireLatestImage()
+                ?: return@setOnImageAvailableListener
 
             try {
                 val bitmap: Bitmap? = frameProcessor.process(image)
 
-                bitmap?.recycle()
+                if (bitmap != null) {
+                    analysisExecutor.execute {
+                        try {
+                            val result = frameAnalysis.analyze(bitmap)
+                            MonitoringStateHolder.updateFrame(result)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
+                }
 
             } finally {
                 image.close()
@@ -140,6 +155,7 @@ class ScreenCaptureService : Service() {
         mediaProjection?.registerCallback(
             object : Callback() {
                 override fun onStop() {
+                    MonitoringStateHolder.stop()
                     stopSelf()
                 }
             },
@@ -159,9 +175,13 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        MonitoringStateHolder.stop()
+
         virtualDisplay?.release()
         imageReader?.close()
         mediaProjection?.stop()
+
+        analysisExecutor.shutdownNow()
 
         virtualDisplay = null
         imageReader = null
